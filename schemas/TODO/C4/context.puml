@@ -1,0 +1,11 @@
+@startuml context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(user, "User", "Владелец умного дома")
+System(warmhouse, "Warmhouse System", "Система умного дома: управление устройствами (отопление, свет, камеры, ворота), мониторинг телеметрии, пользовательские сценарии.")
+System_Ext(devices, "Devices API", "Внешние API датчиков и устройств умного дома")
+
+Rel(user, warmhouse, "Управляет устройствами, наблюдает за телеметрией, создаёт сценарии")
+Rel(warmhouse, devices, "Опрашивает телеметрию, отправляет команды")
+
+@enduml

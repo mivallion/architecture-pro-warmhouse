@@ -1,0 +1,23 @@
+@startuml component_telemetry_poller
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+System_Ext(devices, "Devices API", "Внешние API датчиков и устройств.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "telemetry.*")
+
+Container_Boundary(svc, "Telemetry Poller") {
+    Component(scheduler, "Scheduler", "Python, asyncio / APScheduler", "Периодический запуск опроса по таймеру. Один цикл на каждый тип устройства.")
+    Component(httpClient, "HTTP Client", "Python, httpx", "Вызовы к внешним API датчиков. Таймауты, retry с exponential backoff.")
+    Component(mapper, "Sensor Mapper", "Python", "Маппинг external sensor_id → internal device_id по конфигурации. Определение топика NATS по типу устройства.")
+    Component(publisher, "NATS Publisher", "Python, nats-py", "Публикация сообщений телеметрии в топики telemetry.temperature, telemetry.light и т.д. Ключ дедупликации.")
+    Component(config, "Config", "YAML / Env", "Маппинг sensor_id → device_id, интервалы поллинга, URLs внешних API.")
+}
+
+Rel(scheduler, httpClient, "Запускает опрос")
+Rel(scheduler, config, "Читает интервалы и URLs")
+Rel(httpClient, devices, "GET /temperature?location=, GET /light?location=, ...", "JSON/HTTPS")
+Rel(httpClient, mapper, "Передаёт сырой ответ")
+Rel(mapper, config, "Читает маппинг sensor_id → device_id")
+Rel(mapper, publisher, "Передаёт нормализованное сообщение")
+Rel(publisher, nats, "Публикует (telemetry.*)", "NATS")
+
+@enduml

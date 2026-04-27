@@ -1,0 +1,391 @@
+openapi: 3.0.3
+info:
+  title: Cameras Service API
+  description: Управление камерами умного дома. CRUD, управление записью, запросы.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+
+tags:
+  - name: Management
+    description: CRUD и привязка устройств
+  - name: Control
+    description: Управление камерами
+  - name: Query
+    description: Чтение списков устройств
+  - name: System
+    description: Системные endpoints
+  - name: Telemetry
+    description: История телеметрии устройства
+
+paths:
+  /cameras:
+    post:
+      tags: [Management]
+      summary: Создать устройство (камера)
+      operationId: createCamera
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCameraRequest'
+      responses:
+        '201':
+          description: Устройство создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Query]
+      summary: Получить список камер для дома
+      operationId: listCamerasByHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: house_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список камер
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CameraResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /cameras/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    put:
+      tags: [Management]
+      summary: Обновить устройство
+      operationId: updateCamera
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCameraRequest'
+      responses:
+        '200':
+          description: Устройство обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Management]
+      summary: Удалить устройство
+      operationId: deleteCamera
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Устройство удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cameras/{device_id}/assign:
+    post:
+      tags: [Management]
+      summary: Привязать устройство к дому
+      operationId: assignCameraToHouse
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignToHouseRequest'
+      responses:
+        '200':
+          description: Привязка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cameras/{device_id}/start-recording:
+    post:
+      tags: [Control]
+      summary: Начать запись
+      operationId: startRecording
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cameras/{device_id}/stop-recording:
+    post:
+      tags: [Control]
+      summary: Остановить запись
+      operationId: stopRecording
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cameras/{device_id}/status:
+    get:
+      tags: [Control]
+      summary: Получить статус камеры
+      operationId: getCameraStatus
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Статус устройства
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cameras/{device_id}/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Получить историю телеметрии устройства (камеры)
+      operationId: getCameraTelemetry
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 1000
+          description: Максимальное количество записей
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Фильтр записей после указанной метки времени
+      responses:
+        '200':
+          description: История телеметрии
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryEventResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    CameraResponse:
+      type: object
+      required: [device_id, user_id, house_id, name, is_recording, updated_at]
+      properties:
+        device_id:
+          type: string
+        user_id:
+          type: string
+        house_id:
+          type: string
+        name:
+          type: string
+        is_recording:
+          type: boolean
+        stream_url:
+          type: string
+          nullable: true
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CameraStatusResponse:
+      type: object
+      required: [device_id, house_id, user_id, is_recording, updated_at]
+      properties:
+        device_id:
+          type: string
+        house_id:
+          type: string
+        user_id:
+          type: string
+        is_recording:
+          type: boolean
+        stream_url:
+          type: string
+          nullable: true
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CommandResponse:
+      type: object
+      required: [device_id, command, status, timestamp]
+      properties:
+        device_id:
+          type: string
+        command:
+          type: string
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    CreateCameraRequest:
+      type: object
+      required: [house_id, name]
+      properties:
+        house_id:
+          type: string
+        name:
+          type: string
+
+    UpdateCameraRequest:
+      type: object
+      properties:
+        name:
+          type: string
+
+    AssignToHouseRequest:
+      type: object
+      required: [house_id]
+      properties:
+        house_id:
+          type: string
+
+    TelemetryEventResponse:
+      type: object
+      required: [device_id, recorded_at]
+      properties:
+        device_id:
+          type: string
+        is_recording:
+          type: boolean
+          nullable: true
+        stream_url:
+          type: string
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+  
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Устройство не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

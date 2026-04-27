@@ -1,0 +1,361 @@
+openapi: 3.0.3
+info:
+  title: Temperature Service API
+  description: Управление отоплением умного дома. CRUD, управление обогревом, запросы. Существующий монолит, развиваемый как сервис температуры.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+  - url: http://localhost:28080/api/v1
+    description: Local development
+
+tags:
+  - name: Management
+    description: CRUD и привязка устройств
+  - name: Control
+    description: Управление отоплением
+  - name: Query
+    description: Чтение списков устройств
+  - name: System
+    description: Системные endpoints
+
+paths:
+  /temperature:
+    post:
+      tags: [Management]
+      summary: Создать устройство (отопление)
+      operationId: createTempDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTempRequest'
+      responses:
+        '201':
+          description: Устройство создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TempResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Query]
+      summary: Получить список устройств отопления для дома
+      operationId: listTempByHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: house_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список устройств
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TempResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /temperature/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    put:
+      tags: [Management]
+      summary: Обновить устройство
+      operationId: updateTempDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTempRequest'
+      responses:
+        '200':
+          description: Устройство обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TempResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Management]
+      summary: Удалить устройство
+      operationId: deleteTempDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Устройство удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /temperature/{device_id}/assign:
+    post:
+      tags: [Management]
+      summary: Привязать устройство к дому
+      operationId: assignTempToHouse
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignToHouseRequest'
+      responses:
+        '200':
+          description: Привязка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TempResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /temperature/{device_id}/turn-on:
+    post:
+      tags: [Control]
+      summary: Включить отопление
+      operationId: turnOnHeating
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnOnRequest'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /temperature/{device_id}/turn-off:
+    post:
+      tags: [Control]
+      summary: Выключить отопление
+      operationId: turnOffHeating
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /temperature/{device_id}/status:
+    get:
+      tags: [Control]
+      summary: Получить статус отопления
+      operationId: getTempStatus
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Статус устройства
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TempStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    TempResponse:
+      type: object
+      required: [device_id, user_id, house_id, name, current_temp, target_temp, is_heating, updated_at]
+      properties:
+        device_id:
+          type: string
+        user_id:
+          type: string
+        house_id:
+          type: string
+        name:
+          type: string
+        current_temp:
+          type: number
+          format: float
+        target_temp:
+          type: number
+          format: float
+        is_heating:
+          type: boolean
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    TempStatusResponse:
+      type: object
+      required: [device_id, house_id, user_id, current_temp, target_temp, is_heating, updated_at]
+      properties:
+        device_id:
+          type: string
+        house_id:
+          type: string
+        user_id:
+          type: string
+        current_temp:
+          type: number
+          format: float
+        target_temp:
+          type: number
+          format: float
+        is_heating:
+          type: boolean
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CommandResponse:
+      type: object
+      required: [device_id, command, status, timestamp]
+      properties:
+        device_id:
+          type: string
+        command:
+          type: string
+          enum: [turn-on, turn-off]
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    CreateTempRequest:
+      type: object
+      required: [house_id, name]
+      properties:
+        house_id:
+          type: string
+        name:
+          type: string
+        device_type:
+          type: string
+          default: temperature
+
+    UpdateTempRequest:
+      type: object
+      properties:
+        name:
+          type: string
+
+    AssignToHouseRequest:
+      type: object
+      required: [house_id]
+      properties:
+        house_id:
+          type: string
+
+    TurnOnRequest:
+      type: object
+      properties:
+        target_temp:
+          type: number
+          format: float
+
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Устройство не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

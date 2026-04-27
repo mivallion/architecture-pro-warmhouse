@@ -1,0 +1,39 @@
+@startuml component_light_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth.")
+Container(scriptsService, "Scripts Service", "Python, FastAPI", "Исполнение сценариев.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "telemetry.light, commands.light")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема light")
+
+Container_Boundary(svc, "Light Service") {
+    Component(mgmtCtrl, "Management Controller", "Python, FastAPI", "CRUD устройств освещения. Привязка к дому.")
+    Component(ctrlCtrl, "Control Controller", "Python, FastAPI", "TurnOn, TurnOff, SetBrightness, GetStatus.")
+    Component(queryCtrl, "Query Controller", "Python, FastAPI", "ListByHouse — устройства света по house_id.")
+    Component(mgmtUC, "Management Usecase", "Python", "CRUD устройств, привязка к дому.")
+    Component(ctrlUC, "Control Usecase", "Python", "TurnOn, TurnOff, SetBrightness, GetStatus. Публикует команды в NATS.")
+    Component(queryUC, "Query Usecase", "Python", "ListByHouse.")
+    Component(telemetrySub, "Telemetry Subscriber", "Python, nats-py", "Подписка на telemetry.light. Обновляет состояние в БД.")
+    Component(repo, "Light Repository", "Python, SQLAlchemy", "Абстракция доступа к данным. Схема light.")
+}
+
+Rel(router, mgmtCtrl, "CRUD устройств", "JSON/HTTPS")
+Rel(router, ctrlCtrl, "Управление светом", "JSON/HTTPS")
+Rel(router, queryCtrl, "Запросы по дому", "JSON/HTTPS")
+Rel(scriptsService, ctrlCtrl, "Исполнение сценария", "JSON/HTTPS")
+
+Rel(mgmtCtrl, mgmtUC, "")
+Rel(ctrlCtrl, ctrlUC, "")
+Rel(queryCtrl, queryUC, "")
+
+Rel(mgmtUC, repo, "")
+Rel(ctrlUC, repo, "")
+Rel(queryUC, repo, "")
+
+Rel(ctrlUC, nats, "Публикует команды (commands.light)", "NATS")
+Rel(nats, telemetrySub, "Доставляет телеметрию (telemetry.light)", "NATS")
+Rel(telemetrySub, repo, "Обновляет состояние")
+
+Rel(repo, db, "SQL/TCP")
+
+@enduml

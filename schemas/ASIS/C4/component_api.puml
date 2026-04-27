@@ -1,0 +1,16 @@
+@startuml component_api
+!include  https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(ui, "Web UI", "HTML, CSS, JS", "Предоставляет пользователю интерфейс управления отоплением и наблюдения за ним.")
+Container_Boundary(c1, "API Application") {
+    Component(deviceAPI, "Device controller", "Go", "Позволяет управлять системами пользователей.")
+}
+ContainerDb(db, "Database", "PostgreSQL", "Хранит состояние системы отопления пользователя.")
+System_Ext(devices, "Devices")
+
+Rel(ui, deviceAPI, "Совершает API вызовы.", "JSON|HTTPS")
+Rel(deviceAPI, db, "Записывает данные в БД, читает данные из БД", "SQL|TCP")
+Rel(devices, deviceAPI, "Управление. Мониторинг.", "JSON|HTTPS")
+
+
+@enduml

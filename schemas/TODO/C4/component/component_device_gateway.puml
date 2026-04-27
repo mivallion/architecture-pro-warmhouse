@@ -1,0 +1,20 @@
+@startuml component_device_gateway
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+System_Ext(devices, "Devices API", "Внешние API датчиков и устройств.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "commands.*")
+
+Container_Boundary(svc, "Device Gateway") {
+    Component(subscriber, "NATS Subscriber", "Python, nats-py", "Подписка на commands.temperature, commands.light, commands.gates, commands.cameras, commands.custom. Ключ дедупликации.")
+    Component(cmdRouter, "Command Router", "Python", "Определение целевого внешнего API по типу команды. Маршрутизация к нужному HTTP Client.")
+    Component(httpClient, "HTTP Client", "Python, httpx", "Отправка команд на внешние API устройств. Таймауты, retry с exponential backoff. Идемпотентность — ответственность целевого сервиса и устройства.")
+    Component(deadLetter, "Dead Letter Handler", "Python", "Логирование невыполненных команд после исчерпания retry. Альтертинг в мониторинг.")
+}
+
+Rel(nats, subscriber, "Доставляет команды (commands.*)", "NATS")
+Rel(subscriber, cmdRouter, "Передаёт команду")
+Rel(cmdRouter, httpClient, "Маршрутизирует к целевому API")
+Rel(httpClient, devices, "POST /command, PUT /state, ...", "JSON/HTTPS")
+Rel(httpClient, deadLetter, "Передаёт невыполненные команды")
+
+@enduml

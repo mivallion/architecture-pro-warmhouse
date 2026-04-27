@@ -1,0 +1,262 @@
+openapi: 3.0.3
+info:
+  title: Scripts Service API
+  description: Управление пользовательскими сценариями умного дома. CRUD сценариев, Worker подписан на телеметрию из NATS и вызывает API device-сервисов.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+
+tags:
+  - name: Management
+    description: CRUD сценариев
+  - name: Query
+    description: Чтение сценариев
+  - name: System
+    description: Системные endpoints
+
+paths:
+  /scripts:
+    post:
+      tags: [Management]
+      summary: Создать сценарий
+      operationId: createScript
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScriptRequest'
+      responses:
+        '201':
+          description: Сценарий создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Query]
+      summary: Получить список сценариев для дома
+      operationId: listScriptsByHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: house_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список сценариев
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /scripts/{script_id}:
+    parameters:
+      - $ref: '#/components/parameters/ScriptId'
+    get:
+      tags: [Query]
+      summary: Получить сценарий по ID
+      operationId: getScript
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Сценарий
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Management]
+      summary: Обновить сценарий
+      operationId: updateScript
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScriptRequest'
+      responses:
+        '200':
+          description: Сценарий обновлён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Management]
+      summary: Удалить сценарий
+      operationId: deleteScript
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Сценарий удалён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /scripts/{script_id}/activate:
+    post:
+      tags: [Management]
+      summary: Активировать сценарий
+      operationId: activateScript
+      parameters:
+        - $ref: '#/components/parameters/ScriptId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Сценарий активирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /scripts/{script_id}/deactivate:
+    post:
+      tags: [Management]
+      summary: Деактивировать сценарий
+      operationId: deactivateScript
+      parameters:
+        - $ref: '#/components/parameters/ScriptId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Сценарий деактивирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+    ScriptId:
+      name: script_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    ScriptResponse:
+      type: object
+      required: [script_id, user_id, house_id, name, content, is_active, created_at, updated_at]
+      properties:
+        script_id:
+          type: string
+        user_id:
+          type: string
+        house_id:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+          description: Определение сценария (условия + действия)
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateScriptRequest:
+      type: object
+      required: [house_id, name, content]
+      properties:
+        house_id:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+          description: Определение сценария (условия + действия)
+        is_active:
+          type: boolean
+          default: true
+
+    UpdateScriptRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        content:
+          type: string
+
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Сценарий не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

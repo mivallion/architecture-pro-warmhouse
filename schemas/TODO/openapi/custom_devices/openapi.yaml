@@ -1,0 +1,386 @@
+openapi: 3.0.3
+info:
+  title: Custom Devices Service API
+  description: Управление неклассифицированными устройствами умного дома. CRUD, универсальные команды, запросы.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+
+tags:
+  - name: Management
+    description: CRUD и привязка устройств
+  - name: Control
+    description: Управление устройствами
+  - name: Query
+    description: Чтение списков устройств
+  - name: System
+    description: Системные endpoints
+  - name: Telemetry
+    description: История телеметрии устройства
+
+paths:
+  /custom-devices:
+    post:
+      tags: [Management]
+      summary: Создать устройство
+      operationId: createCustomDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomDeviceRequest'
+      responses:
+        '201':
+          description: Устройство создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDeviceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Query]
+      summary: Получить список устройств для дома
+      operationId: listCustomDevicesByHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: house_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список устройств
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomDeviceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /custom-devices/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    put:
+      tags: [Management]
+      summary: Обновить устройство
+      operationId: updateCustomDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCustomDeviceRequest'
+      responses:
+        '200':
+          description: Устройство обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDeviceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Management]
+      summary: Удалить устройство
+      operationId: deleteCustomDevice
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Устройство удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /custom-devices/{device_id}/assign:
+    post:
+      tags: [Management]
+      summary: Привязать устройство к дому
+      operationId: assignCustomDeviceToHouse
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignToHouseRequest'
+      responses:
+        '200':
+          description: Привязка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDeviceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /custom-devices/{device_id}/command:
+    post:
+      tags: [Control]
+      summary: Отправить команду устройству
+      operationId: sendCommand
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendCommandRequest'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /custom-devices/{device_id}/status:
+    get:
+      tags: [Control]
+      summary: Получить статус устройства
+      operationId: getCustomDeviceStatus
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Статус устройства
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomDeviceStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /custom-devices/{device_id}/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Получить историю телеметрии устройства (универсальные устройства)
+      operationId: getCustomDeviceTelemetry
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 1000
+          description: Максимальное количество записей
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Фильтр записей после указанной метки времени
+      responses:
+        '200':
+          description: История телеметрии
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryEventResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    CustomDeviceResponse:
+      type: object
+      required: [device_id, user_id, house_id, name, protocol, state, updated_at]
+      properties:
+        device_id:
+          type: string
+        user_id:
+          type: string
+        house_id:
+          type: string
+        name:
+          type: string
+        protocol:
+          type: string
+        state:
+          type: string
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CustomDeviceStatusResponse:
+      type: object
+      required: [device_id, house_id, user_id, protocol, state, updated_at]
+      properties:
+        device_id:
+          type: string
+        house_id:
+          type: string
+        user_id:
+          type: string
+        protocol:
+          type: string
+        state:
+          type: string
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CommandResponse:
+      type: object
+      required: [device_id, command, status, timestamp]
+      properties:
+        device_id:
+          type: string
+        command:
+          type: string
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    CreateCustomDeviceRequest:
+      type: object
+      required: [house_id, name, protocol]
+      properties:
+        house_id:
+          type: string
+        name:
+          type: string
+        protocol:
+          type: string
+          description: Протокол устройства (zigbee, zwave, mqtt и т.д.)
+
+    UpdateCustomDeviceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+
+    AssignToHouseRequest:
+      type: object
+      required: [house_id]
+      properties:
+        house_id:
+          type: string
+
+    SendCommandRequest:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+          description: Произвольная команда устройства
+        params:
+          type: object
+          additionalProperties: true
+
+    TelemetryEventResponse:
+      type: object
+      required: [device_id, recorded_at]
+      properties:
+        device_id:
+          type: string
+        state:
+          type: string
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+  
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Устройство не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

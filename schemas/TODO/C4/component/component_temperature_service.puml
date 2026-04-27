@@ -1,0 +1,46 @@
+@startuml component_temperature_service_target
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Целевое состояние: Temperature Service (Python, после миграции)
+
+LAYOUT_WITH_LEGEND()
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "telemetry.temperature, commands.temperature")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема temperature")
+
+Container_Boundary(svc, "Temperature Service") {
+    Component(mgmtCtrl, "Management Controller", "Python, FastAPI", "CRUD устройств температуры. Привязка к дому.")
+    Component(ctrlCtrl, "Control Controller", "Python, FastAPI", "TurnOnHeating, TurnOffHeating, GetStatus.")
+    Component(queryCtrl, "Query Controller", "Python, FastAPI", "ListByHouse — устройства температуры по house_id.")
+    Component(mgmtUC, "Management Usecase", "Python", "CRUD устройств, привязка к дому.")
+    Component(ctrlUC, "Control Usecase", "Python", "TurnOnHeating, TurnOffHeating, GetStatus. Публикует команды в NATS.")
+    Component(queryUC, "Query Usecase", "Python", "ListByHouse.")
+    Component(telemetrySub, "Telemetry Subscriber", "Python, nats-py", "Подписка на telemetry.temperature, сохранение истории в БД.")
+    Component(repo, "Temperature Repository", "Python, SQLAlchemy", "Абстракция доступа к данным. Схема temperature: devices, command_log, telemetry.")
+}
+
+Rel(router, mgmtCtrl, "CRUD устройств", "JSON/HTTPS")
+Rel(router, ctrlCtrl, "Управление отоплением", "JSON/HTTPS")
+Rel(router, queryCtrl, "Запросы по дому", "JSON/HTTPS")
+
+Rel(mgmtCtrl, mgmtUC, "")
+Rel(ctrlCtrl, ctrlUC, "")
+Rel(queryCtrl, queryUC, "")
+
+Rel(mgmtUC, repo, "")
+Rel(ctrlUC, repo, "")
+Rel(queryUC, repo, "")
+
+Rel(ctrlUC, nats, "Публикует команды (commands.temperature)", "NATS")
+Rel(nats, telemetrySub, "Доставляет телеметрию (telemetry.temperature)", "NATS")
+Rel(telemetrySub, repo, "INSERT temperature_telemetry")
+
+Rel(repo, db, "SQL/TCP")
+
+@enduml
+
+note as N1
+  Эта диаграмма описывает целевое состояние Temperature Service
+  после миграции с Go-монолита на Python (FastAPI).
+  Текущее состояние — см. component_temperature_service_current.puml
+end note

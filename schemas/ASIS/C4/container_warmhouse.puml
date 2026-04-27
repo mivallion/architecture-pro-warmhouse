@@ -1,0 +1,16 @@
+@startuml container_warmhouse
+!include  https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(user, "User")
+System_Boundary(c1, "Warmhouse system") {
+    Container(ui, "Web UI", "HTML, CSS, JS", "Предоставляет пользователю интерфейс управления отоплением и наблюдения за ним.")
+    Container(api, "API Application", "Go", "Предоставляет API управления отоплением и наблюдения за ним.")
+    ContainerDb(db, "Database", "PostgreSQL", "Хранит состояние системы отопления пользователя.")
+}
+System_Ext(devices, "Devices")
+
+Rel(user, ui, "Управляет отоплением. Получает информацию о температуре.")
+Rel(ui, api, "Совершает API вызовы.", "JSON|HTTPS")
+Rel(api, db, "Записывает данные в БД, читает данные из БД", "SQL|TCP")
+Rel(devices, api, "Управление. Мониторинг.", "JSON|HTTPS")
+@enduml

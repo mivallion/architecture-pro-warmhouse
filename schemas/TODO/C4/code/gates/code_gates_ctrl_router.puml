@@ -1,0 +1,50 @@
+@startuml code_gates_ctrl_router
+title Code Level: Gates Control Router (Python, FastAPI)
+
+class GateControlRouter <<functions>> {
+  +open_gate(device_id: str, body: OpenGateRequest, user_id: str, usecase: GatesUsecaseImpl) -> CommandResponse
+  +close_gate(device_id: str, user_id: str, usecase: GatesUsecaseImpl) -> CommandResponse
+  +lock_gate(device_id: str, user_id: str, usecase: GatesUsecaseImpl) -> CommandResponse
+  +unlock_gate(device_id: str, user_id: str, usecase: GatesUsecaseImpl) -> CommandResponse
+  +get_status(device_id: str, user_id: str, usecase: GatesUsecaseImpl) -> GateStatusResponse
+}
+
+class OpenGateRequest {
+  +force: bool = False
+}
+
+class CommandResponse {
+  +device_id: str
+  +command: str
+  +status: str
+  +timestamp: datetime
+}
+
+class GateStatusResponse {
+  +device_id: str
+  +house_id: str
+  +user_id: str
+  +is_open: bool
+  +is_locked: bool
+  +last_command: str | None
+  +updated_at: datetime
+}
+
+GateControlRouter ..> OpenGateRequest : deserializes
+GateControlRouter ..> CommandResponse : returns
+GateControlRouter ..> GateStatusResponse : returns
+GateControlRouter ..> GatesUsecaseImpl : depends on (DI)
+
+note right of GateControlRouter
+  FastAPI APIRouter (prefix=/api/v1/gates, tags=[Gates Control]).
+  Функции-обработчики, не класс.
+  user_id из Depends(get_user_id_from_header),
+  usecase из Depends(get_usecase).
+  Open/Close/Lock/Unlock публикуют команду в NATS
+  через GatesUsecaseImpl.
+  GetStatus читает из БД (eventual consistency).
+  DeviceNotFoundError → HTTP 404,
+  прочие Exception → HTTP 500 + metrics.
+end note
+
+@enduml
