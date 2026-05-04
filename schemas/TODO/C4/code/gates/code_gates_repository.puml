@@ -1,0 +1,105 @@
+@startuml code_gates_repository
+title Code Level: Gates Repository (Python, SQLAlchemy)
+
+interface GatesRepository {
+  +create_device(device: GateState) -> GateState
+  +update_device(device: GateState) -> GateState
+  +delete_device(user_id: str, device_id: str) -> None
+  +assign_to_house(user_id: str, device_id: str, house_id: str) -> GateState
+  +get_state(device_id: str) -> GateState | None
+  +list_by_house(user_id: str, house_id: str) -> list[GateState]
+  +list_by_user(user_id: str) -> list[GateState]
+  +update_state(device_id: str, is_open: bool, is_locked: bool, last_command: str | None) -> None
+  +save_command_log(cmd: CommandLog) -> None
+  +record_telemetry(device_id: str, is_open: bool, is_locked: bool) -> None
+  +get_telemetry_history(device_id: str, limit: int, since: datetime | None) -> list[dict]
+}
+
+class GatesRepositoryImpl {
+  -session: AsyncSession
+  +__init__(session: AsyncSession)
+  +create_device(device: GateState) -> GateState
+  +update_device(device: GateState) -> GateState
+  +delete_device(user_id: str, device_id: str) -> None
+  +assign_to_house(user_id: str, device_id: str, house_id: str) -> GateState
+  +get_state(device_id: str) -> GateState | None
+  +list_by_house(user_id: str, house_id: str) -> list[GateState]
+  +list_by_user(user_id: str) -> list[GateState]
+  +update_state(device_id: str, is_open: bool, is_locked: bool, last_command: str | None) -> None
+  +save_command_log(cmd: CommandLog) -> None
+  +record_telemetry(device_id: str, is_open: bool, is_locked: bool) -> None
+  +get_telemetry_history(device_id: str, limit: int, since: datetime | None) -> list[dict]
+}
+
+class GateState {
+  +device_id: str
+  +user_id: str
+  +house_id: str
+  +name: str
+  +is_open: bool
+  +is_locked: bool
+  +last_command: str | None
+  +updated_at: datetime
+}
+
+class CommandLog {
+  +id: UUID
+  +device_id: str
+  +user_id: str
+  +house_id: str
+  +command: str
+  +status: str
+  +created_at: datetime
+}
+
+class GateDB {
+  __table__: gates (schema: gates)
+  +device_id: Mapped[str] <<PK>>
+  +user_id: Mapped[str]
+  +house_id: Mapped[str]
+  +name: Mapped[str]
+  +is_open: Mapped[bool]
+  +is_locked: Mapped[bool]
+  +last_command: Mapped[str | None]
+  +updated_at: Mapped[datetime]
+}
+
+class CommandLogDB {
+  __table__: gates_command_log (schema: gates)
+  +id: Mapped[UUID] <<PK>>
+  +device_id: Mapped[str]
+  +user_id: Mapped[str]
+  +house_id: Mapped[str]
+  +command: Mapped[str]
+  +status: Mapped[str]
+  +created_at: Mapped[datetime]
+}
+
+class GateTelemetryDB {
+  __table__: gates_telemetry (schema: gates)
+  +id: Mapped[UUID] <<PK>>
+  +device_id: Mapped[str]
+  +is_open: Mapped[bool | None]
+  +is_locked: Mapped[bool | None]
+  +recorded_at: Mapped[datetime]
+}
+
+GatesRepository <|.. GatesRepositoryImpl : implements
+GatesRepositoryImpl ..> GateState : maps to/from
+GatesRepositoryImpl ..> CommandLog : maps to/from
+GatesRepositoryImpl ..> GateDB : reads / writes
+GatesRepositoryImpl ..> CommandLogDB : writes
+GatesRepositoryImpl ..> GateTelemetryDB : writes
+
+note right of GatesRepositoryImpl
+  Data Access Layer (SQLAlchemy async).
+  Маппит DB-модели (GateDB, CommandLogDB, GateTelemetryDB)
+  в domain-модели (GateState, CommandLog) и обратно.
+  update_state принимает отдельные параметры, не объект.
+  record_telemetry INSERT в gates_telemetry.
+  get_telemetry_history SELECT с limit/since.
+  Фильтрация по user_id + house_id.
+  Схема gates в PostgreSQL.
+end note
+
+@enduml

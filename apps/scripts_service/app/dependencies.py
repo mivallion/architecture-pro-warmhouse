@@ -1,0 +1,45 @@
+"""Shared FastAPI dependency providers."""
+
+from typing import AsyncGenerator
+
+from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repository.sqlalchemy_repo import ScriptsRepositoryImpl
+from app.usecase.scripts_usecase import ScriptsUsecaseImpl
+
+
+async def get_user_id_from_header(
+    x_user_id: str = Header(..., alias="X-User-Id"),
+) -> str:
+    """Extract user ID from X-User-Id header."""
+    if not x_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="X-User-Id header is required",
+        )
+    return x_user_id
+
+
+async def get_db_session(
+    request: Request,
+) -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency: yields an async DB session per request."""
+    factory = request.app.state.session_factory
+    async with factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()
+
+
+async def get_usecase(
+    session: AsyncSession = Depends(get_db_session),
+) -> ScriptsUsecaseImpl:
+    """FastAPI dependency: build usecase with current DB session."""
+    repo = ScriptsRepositoryImpl(session)
+    return ScriptsUsecaseImpl(repo=repo)

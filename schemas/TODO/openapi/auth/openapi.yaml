@@ -1,0 +1,472 @@
+openapi: 3.0.3
+info:
+  title: Auth Service API
+  description: Аутентификация и авторизация. API Gateway валидирует JWT и проксирует X-User-Id к внутренним сервисам.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+  - url: http://localhost:28083/api/v1
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Операции аутентификации
+  - name: Users
+    description: Управление пользователями и домами
+  - name: System
+    description: Системные endpoints
+
+  - name: Modules
+    description: Каталог модулей и управление подключёнными модулями
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Аутентификация пользователя
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Успешная аутентификация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Неверные учетные данные
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Самостоятельная регистрация нового пользователя
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Пользователь успешно зарегистрирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '409':
+          description: Email уже зарегистрирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Обновление access token
+      operationId: refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Новая пара токенов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Невалидный refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Выход из системы
+      operationId: logout
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Успешный выход
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/introspect:
+    post:
+      tags: [Auth]
+      summary: Проверка валидности токена (для API Gateway / Router)
+      operationId: introspect
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntrospectRequest'
+      responses:
+        '200':
+          description: Результат introspection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntrospectResponse'
+
+  /modules:
+    get:
+      tags: [Modules]
+      summary: Получить каталог доступных модулей
+      operationId: getModuleCatalog
+      security: []
+      responses:
+        '200':
+          description: Каталог модулей
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleCatalogResponse'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Получить профиль текущего пользователя
+      operationId: getCurrentUser
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me/houses:
+    get:
+      tags: [Users]
+      summary: Получить дома пользователя
+      operationId: getUserHouses
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Список домов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/House'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Users]
+      summary: Создать дом
+      operationId: createHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHouseRequest'
+      responses:
+        '201':
+          description: Дом создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/House'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /houses/{house_id}/modules:
+    post:
+      tags: [Modules]
+      summary: Активировать модуль для дома
+      operationId: activateModule
+      parameters:
+        - name: house_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateModuleRequest'
+      responses:
+        '201':
+          description: Модуль активирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseModule'
+        '400':
+          description: Неверный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      tags: [Modules]
+      summary: Получить список модулей дома
+      operationId: getHouseModules
+      parameters:
+        - name: house_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Список модулей дома
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HouseModule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: auth
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+
+    TokenResponse:
+      type: object
+      required: [access_token, refresh_token, expires_in]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Время жизни access token в секундах
+
+    IntrospectRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    IntrospectResponse:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+        user_id:
+          type: string
+        email:
+          type: string
+
+    UserProfile:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    House:
+      type: object
+      required: [id, owner_id, name]
+      properties:
+        id:
+          type: string
+        owner_id:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    CreateHouseRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        name:
+          type: string
+
+    ModuleType:
+      type: object
+      required: [module_type, name, description, icon]
+      properties:
+        module_type:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+
+    ModuleCatalogResponse:
+      type: object
+      required: [modules]
+      properties:
+        modules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleType'
+
+    ActivateModuleRequest:
+      type: object
+      required: [module_type]
+      properties:
+        module_type:
+          type: string
+
+    HouseModule:
+      type: object
+      required: [id, house_id, module_type, is_active, activated_at]
+      properties:
+        id:
+          type: string
+        house_id:
+          type: string
+        module_type:
+          type: string
+        is_active:
+          type: boolean
+        activated_at:
+          type: string
+          format: date-time
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует или токен невалиден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

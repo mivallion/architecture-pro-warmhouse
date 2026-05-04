@@ -1,0 +1,35 @@
+@startuml component_temperature_service_current
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Текущее состояние: Temperature Service (Go-монолит)
+
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth. Проксирует /api/v1/sensors/.")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема smarthome (общая с монолитом)")
+Container(mockAPI, "Temperature API", "Python, FastAPI", "Mock-сервис. Отдаёт случайные показания температуры по /temperature?location= и /temperature/{sensor_id}. Порт 8081.")
+
+Container_Boundary(svc, "Go Monolith (smart_home)") {
+    Component(sensorCtrl, "Sensor Controller", "Go, Gin", "CRUD датчиков. GetSensors и GetSensorByID обогащают данные запросом к Temperature API. GetTemperatureByLocation — проксирует запрос.")
+    Component(tempSvc, "Temperature Service", "Go, net/http", "HTTP-клиент к Temperature API. GetTemperature(location), GetTemperatureByID(sensorID).")
+    Component(repo, "Repository", "Go, pgx", "Доступ к таблице sensors. CRUD датчиков в PostgreSQL.")
+}
+
+Rel(router, sensorCtrl, "CRUD, /sensors/temperature/:location", "JSON/HTTPS")
+
+Rel(sensorCtrl, repo, "CRUD датчиков")
+Rel(sensorCtrl, tempSvc, "Получение температуры по sensor_id или location")
+Rel(tempSvc, mockAPI, "GET /temperature?location=, GET /temperature/{id}", "HTTP")
+
+Rel(repo, db, "SQL/TCP")
+
+note right of svc
+  Монолит не участвует в NATS:
+  нет подписки на телеметрию,
+  нет публикации команд,
+  нет истории телеметрии.
+  
+  Температура не хранится — при каждом
+  запросе заново запрашивается у Temperature API
+  (который возвращает случайные значения).
+end note
+
+@enduml

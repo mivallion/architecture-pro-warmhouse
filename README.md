@@ -1,90 +1,146 @@
-# Project_template
-
-Это шаблон для решения проектной работы. Структура этого файла повторяет структуру заданий. Заполняйте его по мере работы над решением.
-
 # Задание 1. Анализ и планирование
-
-<aside>
-
-Чтобы составить документ с описанием текущей архитектуры приложения, можно часть информации взять из описания компании и условия задания. Это нормально.
-
-</aside
 
 ### 1. Описание функциональности монолитного приложения
 
 **Управление отоплением:**
 
-- Пользователи могут…
-- Система поддерживает…
-- …
+- Пользователи могут удалённо управлять отоплением в своих домах.
+- Система может регистрировать новые датчики при включении специалистом. 
 
 **Мониторинг температуры:**
 
-- Пользователи могут…
-- Система поддерживает…
-- …
+- Пользователи могут просматривать текущую температуру в своих домах через веб-интерфейс.
+- Система получает данные о температуре с датчиков, установленных в домах.
 
 ### 2. Анализ архитектуры монолитного приложения
 
-Перечислите здесь основные особенности текущего приложения: какой язык программирования используется, какая база данных, как организовано взаимодействие между компонентами и так далее.
+- **Язык программирования**: Go
+- **База данных**: PostgreSQL
+- **Архитектура**: Монолитная, все компоненты системы (обработка запросов, бизнес-логика, работа с данными) находятся в рамках одного приложения.
+- **Взаимодействие**: Синхронное, запросы обрабатываются последовательно.
+- **Масштабируемость**: Ограничена, так как монолит сложно масштабировать по частям.
+- **Развертывание**: Требует остановки всего приложения.
 
 ### 3. Определение доменов и границы контекстов
 
-Опишите здесь домены, которые вы выделили.
+- Домен "Управление устройствами"
 
 ### **4. Проблемы монолитного решения**
 
-- …
-- …
-- …
-
-Если вы считаете, что текущее решение не вызывает проблем, аргументируйте свою позицию.
+- Ограниченность масштабирования - в случае нагрузки на определенную часть системы придётся масштабировать всю систему.
+- Сложность развертывания - не обойтись без даунтайма.
+- Синхронное взаимодействие значительным образом сказывается на производительности - это может быть незаметно на 100 пользователях и 100 датчиках, но в случае расширения система очень скоро может упереться в потолок по RPS.
+- Сложность внесения изменений - правки в одной части системы с высокой вероятностью могут повлиять на другие, на первый взгляд даже не связанные, части.
 
 ### 5. Визуализация контекста системы — диаграмма С4
 
-Добавьте сюда диаграмму контекста в модели C4.
+## Диаграмма контекста (Context)
 
-Чтобы добавить ссылку в файл Readme.md, нужно использовать синтаксис Markdown. Это делают так:
+![context](out/schemas/ASIS/C4/context/context.png)
 
-```markdown
-[Текст ссылки](URL)
-```
+## Диаграмма контейнеров (Containers)
+![container warmhouse](out/schemas/ASIS/C4/container_warmhouse/container_warmhouse.png)
 
-Замените `Текст ссылки` текстом, который хотите использовать для ссылки. Вместо `URL` вставьте адрес, на который должна вести ссылка. Например:
-
-```markdown
-[Посетите Яндекс](https://ya.ru/)
-```
+## Диаграмма компонентов (Components)
+![component](out/schemas/ASIS/C4/component_api/component_api.png)
 
 # Задание 2. Проектирование микросервисной архитектуры
 
 В этом задании вам нужно предоставить только диаграммы в модели C4. Мы не просим вас отдельно описывать получившиеся микросервисы и то, как вы определили взаимодействия между компонентами To-Be системы. Если вы правильно подготовите диаграммы C4, они и так это покажут.
 
-**Диаграмма контейнеров (Containers)**
+## Диаграмма контекста (Context)
 
-Добавьте диаграмму.
+![container warmhouse](out/schemas/TODO/C4/context/context.png)
 
-**Диаграмма компонентов (Components)**
+## Диаграмма контейнеров (Containers)
 
-Добавьте диаграмму для каждого из выделенных микросервисов.
+![container warmhouse](out/schemas/TODO/C4/container_warmhouse/container_warmhouse.png)
 
-**Диаграмма кода (Code)**
+## Диаграмма компонентов (Components)
 
-Добавьте одну диаграмму или несколько.
+### Auth Service
+![component auth](out/schemas/TODO/C4/component/component_auth_service/component_auth_service.png)
+
+### Gates Service
+![component gates](out/schemas/TODO/C4/component/component_gates_service/component_gates_service.png)
+
+### Light Service
+![component light](out/schemas/TODO/C4/component/component_light_service/component_light_service.png)
+
+### Cameras Service
+![component cameras](out/schemas/TODO/C4/component/component_cameras_service/component_cameras_service.png)
+
+### Custom Devices Service
+![component custom devices](out/schemas/TODO/C4/component/component_custom_devices_service/component_custom_devices_service.png)
+
+### Scripts Service
+![component scripts](out/schemas/TODO/C4/component/component_scripts_service/component_scripts_service.png)
+
+### Telemetry Poller
+![component poller](out/schemas/TODO/C4/component/component_telemetry_poller/component_telemetry_poller.png)
+
+### Device Gateway
+![component device gateway](out/schemas/TODO/C4/component/component_device_gateway/component_device_gateway.png)
+
+### Temperature Service — текущее состояние (Go-монолит)
+![component temperature current](out/schemas/TODO/C4/component/component_temperature_service_current/component_temperature_service_current.png)
+
+### Temperature Service — целевое состояние (Python, после миграции)
+![component temperature target](out/schemas/TODO/C4/component/component_temperature_service/component_temperature_service.png)
+
+## Диаграмма кода (Code)
+
+### Gates Service — Control Router
+![code gates ctrl](out/schemas/TODO/C4/code/gates/code_gates_ctrl_router/code_gates_ctrl_router.png)
+
+### Gates Service — Management Router
+![code gates mgmt](out/schemas/TODO/C4/code/gates/code_gates_mgmt_router/code_gates_mgmt_router.png)
+
+### Gates Service — Query Router
+![code gates query](out/schemas/TODO/C4/code/gates/code_gates_query_router/code_gates_query_router.png)
+
+### Gates Service — Repository
+![code gates repo](out/schemas/TODO/C4/code/gates/code_gates_repository/code_gates_repository.png)
+
+### Gates Service — Telemetry Subscriber
+![code gates telemetry](out/schemas/TODO/C4/code/gates/code_gates_telemetry_subscriber/code_gates_telemetry_subscriber.png)
+
+### Gates Service — Usecase
+![code gates usecase](out/schemas/TODO/C4/code/gates/code_gates_usecase/code_gates_usecase.png)
 
 # Задание 3. Разработка ER-диаграммы
 
-Добавьте сюда ER-диаграмму. Она должна отражать ключевые сущности системы, их атрибуты и тип связей между ними.
+## ER-диаграмма
+
+![er system](out/schemas/TODO/ER/er_system/er_system.png)
+
 
 # Задание 4. Создание и документирование API
 
-### 1. Тип API
+## 1. Тип API
 
-Укажите, какой тип API вы будете использовать для взаимодействия микросервисов. Объясните своё решение.
+Для взаимодействия микросервисов выбран **REST API** (HTTP/JSON) по следующим причинам:
 
-### 2. Документация API
+- **Простота и стандартизация** — REST опирается на стандарты HTTP (методы, статус-коды, заголовки), что упрощает интеграцию и отладку.
+- **Совместимость с API Gateway** — Nginx проксирует запросы и валидирует JWT через `auth_request`, что естественным образом работает с HTTP.
+- **Горизонтальное масштабирование** — каждый сервис не имеет состояния (stateless), запросы балансируются на уровне Gateway.
 
-Здесь приложите ссылки на документацию API для микросервисов, которые вы спроектировали в первой части проектной работы. Для документирования используйте Swagger/OpenAPI или AsyncAPI.
+Внутреннее асинхронное взаимодействие (телеметрия, команды устройствам) реализовано через **NATS JetStream** — брокер сообщений с поддержкой persistent-очередей и replay. Это позволяет:
+
+- Отделить Poller и Device Gateway от бизнес-сервисов.
+- Накапливать события телеметрии при временной недоступности потребителя.
+- Масштабировать потребителей (queue groups) независимо от продюсеров.
+
+## 2. Документация API
+
+| Сервис | Спецификация |
+|---|---|
+| Auth Service | [openapi.yaml](schemas/TODO/openapi/auth/openapi.yaml) |
+| Gates Service | [openapi.yaml](schemas/TODO/openapi/gates/openapi.yaml) |
+| Light Service | [openapi.yaml](schemas/TODO/openapi/light/openapi.yaml) |
+| Cameras Service | [openapi.yaml](schemas/TODO/openapi/cameras/openapi.yaml) |
+| Custom Devices Service | [openapi.yaml](schemas/TODO/openapi/custom_devices/openapi.yaml) |
+| Scripts Service | [openapi.yaml](schemas/TODO/openapi/scripts/openapi.yaml) |
 
 # Задание 5. Работа с docker и docker-compose
 
@@ -152,3 +208,50 @@ Locations - название комнаты, sensorId - идентификато
 2. Обеспечьте взаимодействие между микросервисами и монолитом (при желании с помощью брокера сообщений), чтобы постепенно перенести функциональность из монолита в микросервисы. 
 
 В результате у вас должны быть созданы Dockerfiles и docker-compose для запуска микросервисов. 
+
+## Эволюция архитектуры
+
+### Масштабирование аутентификации
+
+При росте нагрузки на AuthService узким местом станет обращение к PostgreSQL при каждом `auth_request` в Nginx (introspect на каждый запрос к защищённому эндпоинту). Для решения предлагается добавить слой кэширования на Redis:
+
+1. **Кэширование результатов introspect** — Nginx уже кэширует на 1 секунду (`proxy_cache_valid 200 1s`), но при десятках тысяч RPS этого недостаточно. Redis позволит кэшировать `token → user_id` с TTL, равным оставшемуся времени жизни access-токена, сократив нагрузку на БД на порядки.
+2. **Хранение refresh-токенов в Redis** — вместо PostgreSQL. Refresh-токены — это короткоживущие данные с простой структурой ключ-значение (`hash → user_id, expires_at`), что идеально ложится на Redis. При отзыве токена (logout) достаточно удалить ключ — без SQL-запросов и транзакций.
+3. **Rate limiting** — Redis поддерживает атомарный `INCR` с TTL, что позволяет реализовать ограничение частоты login-запросов по IP/email без дополнительной инфраструктуры.
+
+Миграция бесшовна: AuthService переключается на Redis для refresh-токенов, introspect-кэш заполняется автоматически, PostgreSQL остаётся источником истины для пользователей и домов.
+
+### Депрекация монолита
+
+Go-монолит (`app:8080`) в текущем виде обеспечивает только работу с датчиками температуры — единственную функциональность, которая существовала до перехода к микросервисам. Его роль сводится к обслуживанию `/api/v1/sensors/`, при этом:
+
+- Он не участвует в асинхронном обмене через NATS — все новые сервисы общаются через брокер.
+- Его кодовая база мала и не прирастает — новые типы устройств реализуются как самостоятельные Python-сервисы.
+- Поддержка двух стеков (Go + Python) усложняет CI/CD и онбординг.
+
+В связи с этим предлагается переписать функциональность управления температурными датчиками на Python (FastAPI + SQLAlchemy), аналогично остальным сервисам системы. Это позволит:
+
+- Унифицировать технологический стек и отказаться от раздельного CI/CD pipeline для Go.
+- Включить датчики температуры в общую модель телеметрии: NATS-подписчик `telemetry.temperature` сохраняет историю в таблицу `temperature_telemetry`, а `GET /{device_id}/telemetry` возвращает её наряду с другими типами устройств.
+- Управлять датчиками через Device Gateway и Telemetry Poller, как это уже сделано для ворот, света, камер и кастомных устройств.
+
+Процедура миграции: запустить Temperature Service на Python параллельно с монолитом, переключить Nginx `upstream monolith` на новый сервис, убедиться в корректности данных, после чего удалить монолит из docker-compose.
+
+### Подключение нового типа устройств
+
+Система спроектирована так, что добавление нового типа устройств (например, датчики влажности, розетки, замки) следует повторяемой процедуре. На примере добавления **датчиков влажности (humidity)**:
+
+1. **Новый микросервис** `apps/humidity_service/` — создаётся по шаблону существующих (Gates, Light, Cameras): FastAPI + SQLAlchemy + NATS-subscriber. Содержит CRUD, команды устройства, подписку на `telemetry.humidity` и эндпоинт `GET /{device_id}/telemetry`.
+2. **Схема в PostgreSQL** — `humidity` с таблицами `humidity_devices`, `humidity_command_log`, `humidity_telemetry`.
+3. **Nginx** — добавить `upstream` и `location`:
+   ```nginx
+   upstream humidity_service { server humidity-service:8092; }
+   location /api/v1/humidity/ { auth_request /_auth_introspect; ... proxy_pass http://humidity_service; }
+   ```
+4. **Mock API** — добавить эндпоинт в `mock_device_apis`, возвращающий случайные показания влажности.
+5. **Telemetry Poller** — добавить `humidity` в список опрашиваемых типов устройств.
+6. **Device Gateway** — добавить маппинг `commands.humidity` → HTTP-вызов мока.
+7. **Модуль в каталоге** — добавить `humidity` в `MODULE_TYPES` AuthService.
+8. **Prometheus** — добавить scrape-таргет для нового сервиса.
+
+Таким образом, подключение нового типа устройств — это преимущественно копирование шаблона и конфигурация роутинга, без изменения существующих сервисов.

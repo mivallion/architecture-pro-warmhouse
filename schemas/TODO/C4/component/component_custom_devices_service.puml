@@ -1,0 +1,39 @@
+@startuml component_custom_devices_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth.")
+Container(scriptsService, "Scripts Service", "Python, FastAPI", "Исполнение сценариев.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "telemetry.custom, commands.custom")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема custom_devices")
+
+Container_Boundary(svc, "Custom Devices Service") {
+    Component(mgmtCtrl, "Management Controller", "Python, FastAPI", "CRUD нестандартных устройств. Привязка к дому, указание протокола.")
+    Component(ctrlCtrl, "Control Controller", "Python, FastAPI", "SendCommand, GetStatus. Универсальный интерфейс для неклассифицированных устройств.")
+    Component(queryCtrl, "Query Controller", "Python, FastAPI", "ListByHouse — устройства по house_id.")
+    Component(mgmtUC, "Management Usecase", "Python", "CRUD устройств, привязка к дому.")
+    Component(ctrlUC, "Control Usecase", "Python", "SendCommand, GetStatus. Публикует команды в NATS.")
+    Component(queryUC, "Query Usecase", "Python", "ListByHouse.")
+    Component(telemetrySub, "Telemetry Subscriber", "Python, nats-py", "Подписка на telemetry.custom. Обновляет состояние в БД.")
+    Component(repo, "Custom Devices Repository", "Python, SQLAlchemy", "Абстракция доступа к данным. Схема custom_devices.")
+}
+
+Rel(router, mgmtCtrl, "CRUD устройств", "JSON/HTTPS")
+Rel(router, ctrlCtrl, "Управление устройствами", "JSON/HTTPS")
+Rel(router, queryCtrl, "Запросы по дому", "JSON/HTTPS")
+Rel(scriptsService, ctrlCtrl, "Исполнение сценария", "JSON/HTTPS")
+
+Rel(mgmtCtrl, mgmtUC, "")
+Rel(ctrlCtrl, ctrlUC, "")
+Rel(queryCtrl, queryUC, "")
+
+Rel(mgmtUC, repo, "")
+Rel(ctrlUC, repo, "")
+Rel(queryUC, repo, "")
+
+Rel(ctrlUC, nats, "Публикует команды (commands.custom)", "NATS")
+Rel(nats, telemetrySub, "Доставляет телеметрию (telemetry.custom)", "NATS")
+Rel(telemetrySub, repo, "Обновляет состояние")
+
+Rel(repo, db, "SQL/TCP")
+
+@enduml

@@ -1,0 +1,49 @@
+@startuml code_gates_telemetry_subscriber
+title Code Level: Gates Telemetry Subscriber (Python, nats-py)
+
+class GatesTelemetrySubscriber {
+  -session_factory: async_sessionmaker[AsyncSession]
+  -nc_url: str
+  -subject: str
+  -queue_group: str
+  -nc: NATSClient | None
+  -js: JetStreamContext | None
+  -subscription: Subscription | None
+  +__init__(session_factory: async_sessionmaker, nc_url: str, subject: str, queue_group: str)
+  +start() -> None
+  +stop() -> None
+  -_on_telemetry(msg: Msg) -> None
+}
+
+class NATSClient {
+  <<external: nats-py>>
+  +connect(url: str) -> NATSClient
+  +jetstream() -> JetStreamContext
+  +close() -> None
+}
+
+class JetStreamContext {
+  <<external: nats-py>>
+  +add_stream(name: str, subjects: list[str]) -> Stream
+  +subscribe(subject: str, queue: str, cb: Callable) -> Subscription
+}
+
+GatesTelemetrySubscriber ..> GatesRepositoryImpl : creates per message
+GatesTelemetrySubscriber ..> NATSClient : connects to
+GatesTelemetrySubscriber ..> JetStreamContext : subscribes
+
+note right of GatesTelemetrySubscriber
+  Подписка на telemetry.gates в NATS JetStream.
+  Queue group "gates-service" — гарантирует
+  доставку одному инстансу при horizontal scaling.
+  При получении сообщения:
+  1. Парсит JSON payload (device_id, is_open, is_locked, last_command)
+  2. Создаёт новую DB-сессию через session_factory
+  3. Вызывает repo.update_state() — обновляет текущее состояние
+  4. Вызывает repo.record_telemetry() — INSERT в gates_telemetry
+  5. COMMIT + ACK сообщение
+  На невалидные payload — NAK с retry.
+  На ошибку БД — NAK с retry.
+end note
+
+@enduml

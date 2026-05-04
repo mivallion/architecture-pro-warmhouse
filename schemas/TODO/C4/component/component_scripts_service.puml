@@ -1,0 +1,42 @@
+@startuml component_scripts_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth.")
+Container(tempSvc, "Temperature Service", "Go, Gin", "Исполнение сценария.")
+Container(lightSvc, "Light Service", "Python, FastAPI", "Исполнение сценария.")
+Container(gatesSvc, "Gates Service", "Python, FastAPI", "Исполнение сценария.")
+Container(camerasSvc, "Cameras Service", "Python, FastAPI", "Исполнение сценария.")
+Container(customSvc, "Custom Devices Service", "Python, FastAPI", "Исполнение сценария.")
+ContainerQueue(nats, "NATS JetStream", "NATS", "telemetry.> (все топики телеметрии)")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема scripts")
+
+Container_Boundary(svc, "Scripts Service") {
+    Component(mgmtCtrl, "Scripts Management Controller", "Python, FastAPI", "CRUD пользовательских сценариев.")
+    Component(queryCtrl, "Scripts Query Controller", "Python, FastAPI", "Получение сценариев для дома.")
+    Component(mgmtUC, "Scripts Management Usecase", "Python", "CRUD сценариев, валидация содержимого.")
+    Component(queryUC, "Scripts Query Usecase", "Python", "Получение сценариев для дома.")
+    Component(worker, "Scripts Worker", "Python", "Подписка на telemetry.>. Оценка условий сценариев. При срабатывании — синхронные вызовы API device-сервисов для исполнения действий.")
+    Component(repo, "Scripts Repository", "Python, SQLAlchemy", "Абстракция доступа к данным. Схема scripts: scripts, scripts_execution_log.")
+}
+
+Rel(router, mgmtCtrl, "CRUD сценариев", "JSON/HTTPS")
+Rel(router, queryCtrl, "Запросы сценариев", "JSON/HTTPS")
+
+Rel(mgmtCtrl, mgmtUC, "")
+Rel(queryCtrl, queryUC, "")
+
+Rel(mgmtUC, repo, "")
+Rel(queryUC, repo, "")
+
+Rel(nats, worker, "Доставляет события телеметрии (telemetry.>)", "NATS")
+Rel(worker, repo, "Читает сценарии для дома")
+
+Rel(worker, tempSvc, "Вызов команды (TurnOn/Off)", "JSON/HTTPS")
+Rel(worker, lightSvc, "Вызов команды (TurnOn/Off, SetBrightness)", "JSON/HTTPS")
+Rel(worker, gatesSvc, "Вызов команды (Open/Close, Lock/Unlock)", "JSON/HTTPS")
+Rel(worker, camerasSvc, "Вызов команды (Start/StopRecording)", "JSON/HTTPS")
+Rel(worker, customSvc, "Вызов команды (SendCommand)", "JSON/HTTPS")
+
+Rel(repo, db, "SQL/TCP")
+
+@enduml

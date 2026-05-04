@@ -1,0 +1,52 @@
+@startuml code_gates_mgmt_router
+title Code Level: Gates Management Router (Python, FastAPI)
+
+class GateManagementRouter <<functions>> {
+  +create_device(body: CreateGateRequest, user_id: str, usecase: GatesUsecaseImpl) -> GateResponse
+  +update_device(device_id: str, body: UpdateGateRequest, user_id: str, usecase: GatesUsecaseImpl) -> GateResponse
+  +delete_device(device_id: str, user_id: str, usecase: GatesUsecaseImpl) -> dict
+  +assign_to_house(device_id: str, body: AssignToHouseRequest, user_id: str, usecase: GatesUsecaseImpl) -> GateResponse
+  }
+
+  class CreateGateRequest {
+  +house_id: str
+  +name: str
+  +device_type: str = "gate"
+  }
+
+  class UpdateGateRequest {
+  +name: str | None = None
+}
+
+  class AssignToHouseRequest {
+  +house_id: str
+}
+
+  class GateResponse {
+  +device_id: str
+  +user_id: str
+  +house_id: str
+  +name: str
+  +is_open: bool
+  +is_locked: bool
+  +last_command: str | None
+  +updated_at: datetime
+  }
+
+  GateManagementRouter ..> CreateGateRequest : deserializes
+GateManagementRouter ..> UpdateGateRequest : deserializes
+GateManagementRouter ..> AssignToHouseRequest : deserializes
+GateManagementRouter ..> GateResponse : returns
+GateManagementRouter ..> GatesUsecaseImpl : depends on (DI)
+
+note right of GateManagementRouter
+  FastAPI APIRouter (prefix=/api/v1/gates, tags=[Gates Management]).
+  Функции-обработчики, не класс.
+  user_id из Depends(get_user_id_from_header),
+  usecase из Depends(get_usecase).
+  CRUD и привязка устройств к дому.
+  DeviceNotFoundError → HTTP 404,
+  прочие Exception → HTTP 500 + metrics.
+end note
+
+@enduml

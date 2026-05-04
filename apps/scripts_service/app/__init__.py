@@ -1,0 +1,1 @@
+"""Scripts Service application package."""

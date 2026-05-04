@@ -1,13 +1,40 @@
-version: '3.8'
-
 services:
   postgres:
-    image: postgres:16-alpine
     container_name: smarthome-postgres
-  ## тут нужно добавить настройки
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./smart_home/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+      - ./gates_service/init.sql:/docker-entrypoint-initdb.d/02_gates_init.sql
+      - ./auth_service/init.sql:/docker-entrypoint-initdb.d/03_auth_init.sql
+      - ./light_service/init.sql:/docker-entrypoint-initdb.d/04_light_init.sql
+      - ./cameras_service/init.sql:/docker-entrypoint-initdb.d/05_cameras_init.sql
+      - ./custom_devices_service/init.sql:/docker-entrypoint-initdb.d/06_custom_devices_init.sql
+      - ./scripts_service/init.sql:/docker-entrypoint-initdb.d/07_scripts_init.sql
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - smarthome-network
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready" ]
+      interval: 1s
+      timeout: 5s
+      retries: 10
 
   temperature-api:
-  ## тут нужно добавить приложение
+    build:
+      context: ./temperature
+      dockerfile: Dockerfile
+    container_name: temperature-api
+    ports:
+      - "28081:8000"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
 
   app:
     build:
@@ -21,15 +48,277 @@ services:
         condition: service_started
     environment:
       - DATABASE_URL=postgres://postgres:postgres@postgres:5432/smarthome
-      - TEMPERATURE_API_URL=http://temperature-api:8081
+      - TEMPERATURE_API_URL=http://temperature-api:8000
     ports:
-      - "8080:8080"
+      - "28089:8080"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  nats:
+    container_name: smarthome-nats
+    image: nats:2-alpine
+    restart: unless-stopped
+    command: "--jetstream --store_dir /data"
+    volumes:
+      - nats_data:/data
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    networks:
+      - smarthome-network
+
+  gates-service:
+    build:
+      context: ./gates_service
+      dockerfile: Dockerfile
+    container_name: gates-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      - GATES_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - GATES_NATS_URL=nats://nats:4222
+      - GATES_LOG_LEVEL=INFO
+      - GATES_LOG_FORMAT=json
+      - GATES_SERVICE_PORT=8082
+      - ENABLE_METRICS=true
+    ports:
+      - "28082:8082"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  auth-service:
+    build:
+      context: ./auth_service
+      dockerfile: Dockerfile
+    container_name: auth-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - AUTH_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - AUTH_LOG_LEVEL=INFO
+      - AUTH_LOG_FORMAT=json
+      - AUTH_SERVICE_PORT=8083
+      - AUTH_JWT_SECRET=change-me-in-production
+      - ENABLE_METRICS=true
+    ports:
+      - "28083:8083"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  light-service:
+    build:
+      context: ./light_service
+      dockerfile: Dockerfile
+    container_name: light-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      - LIGHT_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - LIGHT_NATS_URL=nats://nats:4222
+      - LIGHT_LOG_LEVEL=INFO
+      - LIGHT_LOG_FORMAT=json
+      - LIGHT_SERVICE_PORT=8084
+      - ENABLE_METRICS=true
+    ports:
+      - "28084:8084"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  cameras-service:
+    build:
+      context: ./cameras_service
+      dockerfile: Dockerfile
+    container_name: cameras-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      - CAMERAS_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - CAMERAS_NATS_URL=nats://nats:4222
+      - CAMERAS_LOG_LEVEL=INFO
+      - CAMERAS_LOG_FORMAT=json
+      - CAMERAS_SERVICE_PORT=8087
+      - ENABLE_METRICS=true
+    ports:
+      - "28087:8087"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  custom-devices-service:
+    build:
+      context: ./custom_devices_service
+      dockerfile: Dockerfile
+    container_name: custom-devices-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      - CUSTOM_DEVICES_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - CUSTOM_DEVICES_NATS_URL=nats://nats:4222
+      - CUSTOM_DEVICES_LOG_LEVEL=INFO
+      - CUSTOM_DEVICES_LOG_FORMAT=json
+      - CUSTOM_DEVICES_SERVICE_PORT=8088
+      - ENABLE_METRICS=true
+    ports:
+      - "28088:8088"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  scripts-service:
+    build:
+      context: ./scripts_service
+      dockerfile: Dockerfile
+    container_name: scripts-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      - SCRIPTS_DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/smarthome
+      - SCRIPTS_NATS_URL=nats://nats:4222
+      - SCRIPTS_LOG_LEVEL=INFO
+      - SCRIPTS_LOG_FORMAT=json
+      - SCRIPTS_SERVICE_PORT=8091
+      - SCRIPTS_GATES_SERVICE_URL=http://gates-service:8082
+      - SCRIPTS_LIGHT_SERVICE_URL=http://light-service:8084
+      - SCRIPTS_CAMERAS_SERVICE_URL=http://cameras-service:8087
+      - SCRIPTS_CUSTOM_DEVICES_SERVICE_URL=http://custom-devices-service:8088
+      - ENABLE_METRICS=true
+    ports:
+      - "28091:8091"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  mock-device-apis:
+    build:
+      context: ./mock_device_apis
+      dockerfile: Dockerfile
+    container_name: mock-device-apis
+    ports:
+      - "28090:8090"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  telemetry-poller:
+    build:
+      context: ./telemetry_poller
+      dockerfile: Dockerfile
+    container_name: telemetry-poller
+    depends_on:
+      nats:
+        condition: service_started
+      mock-device-apis:
+        condition: service_started
+    environment:
+      - POLLER_NATS_URL=nats://nats:4222
+      - POLLER_MOCK_API_URL=http://mock-device-apis:8090
+      - POLLER_POLL_INTERVAL_SECONDS=5
+      - POLLER_DEVICE_IDS=gate-001,gate-002,light-001,light-002,camera-001,camera-002,custom-001,custom-002
+      - POLLER_LOG_LEVEL=INFO
+      - POLLER_LOG_FORMAT=json
+      - POLLER_SERVICE_PORT=8085
+      - ENABLE_METRICS=true
+    ports:
+      - "28085:8085"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  device-gateway:
+    build:
+      context: ./device_gateway
+      dockerfile: Dockerfile
+    container_name: device-gateway
+    depends_on:
+      nats:
+        condition: service_started
+      mock-device-apis:
+        condition: service_started
+    environment:
+      - GATEWAY_NATS_URL=nats://nats:4222
+      - GATEWAY_MOCK_API_URL=http://mock-device-apis:8090
+      - GATEWAY_LOG_LEVEL=INFO
+      - GATEWAY_LOG_FORMAT=json
+      - GATEWAY_SERVICE_PORT=8086
+      - ENABLE_METRICS=true
+    ports:
+      - "28086:8086"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  api-gateway:
+    build:
+      context: ./api_gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    depends_on:
+      auth-service:
+        condition: service_started
+      gates-service:
+        condition: service_started
+      light-service:
+        condition: service_started
+      cameras-service:
+        condition: service_started
+      custom-devices-service:
+        condition: service_started
+      scripts-service:
+        condition: service_started
+    ports:
+      - "28080:80"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: smarthome-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "29090:9090"
+    restart: unless-stopped
+    networks:
+      - smarthome-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: smarthome-grafana
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/provisioning/dashboards:/var/lib/grafana/dashboards
+    ports:
+      - "23000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
     restart: unless-stopped
     networks:
       - smarthome-network
 
 volumes:
   postgres_data:
+  nats_data:
 
 networks:
   smarthome-network:

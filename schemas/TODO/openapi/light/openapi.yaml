@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: Light Service API
+  description: Управление освещением умного дома. CRUD, управление светом (on/off/brightness), запросы.
+  version: 1.0.0
+
+servers:
+  - url: https://api.warmhouse.local/api/v1
+    description: Production (via API Gateway)
+  - url: http://localhost:28084/api/v1
+    description: Local development
+
+tags:
+  - name: Management
+    description: CRUD и привязка устройств
+  - name: Control
+    description: Управление освещением
+  - name: Query
+    description: Чтение списков устройств
+  - name: System
+    description: Системные endpoints
+  - name: Telemetry
+    description: История телеметрии устройства
+
+paths:
+  /lights:
+    post:
+      tags: [Management]
+      summary: Создать устройство (свет)
+      operationId: createLight
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLightRequest'
+      responses:
+        '201':
+          description: Устройство создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Query]
+      summary: Получить список устройств освещения для дома
+      operationId: listLightsByHouse
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: house_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список устройств
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LightResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /lights/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    put:
+      tags: [Management]
+      summary: Обновить устройство
+      operationId: updateLight
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLightRequest'
+      responses:
+        '200':
+          description: Устройство обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Management]
+      summary: Удалить устройство
+      operationId: deleteLight
+      parameters:
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Устройство удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/assign:
+    post:
+      tags: [Management]
+      summary: Привязать устройство к дому
+      operationId: assignLightToHouse
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignToHouseRequest'
+      responses:
+        '200':
+          description: Привязка обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/turn-on:
+    post:
+      tags: [Control]
+      summary: Включить свет
+      operationId: turnOnLight
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetBrightnessRequest'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/turn-off:
+    post:
+      tags: [Control]
+      summary: Выключить свет
+      operationId: turnOffLight
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/brightness:
+    post:
+      tags: [Control]
+      summary: Установить яркость
+      operationId: setBrightness
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetBrightnessRequest'
+      responses:
+        '200':
+          description: Команда отправлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/status:
+    get:
+      tags: [Control]
+      summary: Получить статус освещения
+      operationId: getLightStatus
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+      responses:
+        '200':
+          description: Статус устройства
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lights/{device_id}/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Получить историю телеметрии устройства (освещение)
+      operationId: getLightTelemetry
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - $ref: '#/components/parameters/X-User-Id'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 1000
+          description: Максимальное количество записей
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: Фильтр записей после указанной метки времени
+      responses:
+        '200':
+          description: История телеметрии
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryEventResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+
+components:
+  parameters:
+    X-User-Id:
+      name: X-User-Id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: ID пользователя. Проксируется API Gateway после JWT-валидации.
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  schemas:
+    LightResponse:
+      type: object
+      required: [device_id, user_id, house_id, name, is_on, brightness, updated_at]
+      properties:
+        device_id:
+          type: string
+        user_id:
+          type: string
+        house_id:
+          type: string
+        name:
+          type: string
+        is_on:
+          type: boolean
+        brightness:
+          type: integer
+          minimum: 0
+          maximum: 100
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    LightStatusResponse:
+      type: object
+      required: [device_id, house_id, user_id, is_on, brightness, updated_at]
+      properties:
+        device_id:
+          type: string
+        house_id:
+          type: string
+        user_id:
+          type: string
+        is_on:
+          type: boolean
+        brightness:
+          type: integer
+        last_command:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    CommandResponse:
+      type: object
+      required: [device_id, command, status, timestamp]
+      properties:
+        device_id:
+          type: string
+        command:
+          type: string
+        status:
+          type: string
+          enum: [pending, sent, failed]
+        timestamp:
+          type: string
+          format: date-time
+
+    CreateLightRequest:
+      type: object
+      required: [house_id, name]
+      properties:
+        house_id:
+          type: string
+        name:
+          type: string
+        device_type:
+          type: string
+          default: light
+
+    UpdateLightRequest:
+      type: object
+      properties:
+        name:
+          type: string
+
+    AssignToHouseRequest:
+      type: object
+      required: [house_id]
+      properties:
+        house_id:
+          type: string
+
+    SetBrightnessRequest:
+      type: object
+      properties:
+        brightness:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    TelemetryEventResponse:
+      type: object
+      required: [device_id, recorded_at]
+      properties:
+        device_id:
+          type: string
+        is_on:
+          type: boolean
+          nullable: true
+        brightness:
+          type: integer
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+  
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+  responses:
+    Unauthorized:
+      description: X-User-Id header отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Устройство не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

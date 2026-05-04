@@ -1,0 +1,85 @@
+@startuml code_gates_usecase
+title Code Level: Gates Usecases (Python)
+
+interface GateManagementUsecase {
+  +create_device(user_id: str, house_id: str, name: str, device_type: str) -> GateResponse
+  +update_device(user_id: str, device_id: str, name: str | None) -> GateResponse
+  +delete_device(user_id: str, device_id: str) -> None
+  +assign_to_house(user_id: str, device_id: str, house_id: str) -> GateResponse
+}
+
+interface GateControlUsecase {
+  +open(user_id: str, device_id: str, force: bool) -> CommandResponse
+  +close(user_id: str, device_id: str) -> CommandResponse
+  +lock(user_id: str, device_id: str) -> CommandResponse
+  +unlock(user_id: str, device_id: str) -> CommandResponse
+  +get_status(user_id: str, device_id: str) -> GateStatusResponse
+}
+
+interface GateQueryUsecase {
+  +list_by_house(user_id: str, house_id: str) -> list[GateResponse]
+  +get_telemetry(device_id: str, limit: int, since: datetime | None) -> list[dict]
+}
+
+class GatesUsecaseImpl {
+  -repo: GatesRepository
+  -nats: NATSPublisher
+  +__init__(repo: GatesRepository, nats_publisher: NATSPublisher)
+  +create_device(user_id: str, house_id: str, name: str, device_type: str) -> GateResponse
+  +update_device(user_id: str, device_id: str, name: str | None) -> GateResponse
+  +delete_device(user_id: str, device_id: str) -> None
+  +assign_to_house(user_id: str, device_id: str, house_id: str) -> GateResponse
+  +open(user_id: str, device_id: str, force: bool) -> CommandResponse
+  +close(user_id: str, device_id: str) -> CommandResponse
+  +lock(user_id: str, device_id: str) -> CommandResponse
+  +unlock(user_id: str, device_id: str) -> CommandResponse
+  +get_status(user_id: str, device_id: str) -> GateStatusResponse
+  +list_by_house(user_id: str, house_id: str) -> list[GateResponse]
+  +get_telemetry(device_id: str, limit: int, since: datetime | None) -> list[dict]
+  -_publish_command(device_id: str, user_id: str, house_id: str, command: str, status: str) -> CommandResponse
+  -_log_command(device_id: str, user_id: str, house_id: str, command: str, status: str) -> None
+}
+
+class GateState {
+  +device_id: str
+  +user_id: str
+  +house_id: str
+  +name: str
+  +is_open: bool
+  +is_locked: bool
+  +last_command: str | None
+  +updated_at: datetime
+}
+
+class NATSPublisher {
+  -nc_url: str
+  -subject: str
+  -nc: NATSClient | None
+  -js: JetStreamContext | None
+  +__init__(nc_url: str, subject: str)
+  +connect() -> None
+  +close() -> None
+  +publish(subject: str, payload: dict, dedup_key: str | None) -> None
+}
+
+GateManagementUsecase <|.. GatesUsecaseImpl : implements
+GateControlUsecase <|.. GatesUsecaseImpl : implements
+GateQueryUsecase <|.. GatesUsecaseImpl : implements
+
+GatesUsecaseImpl ..> GatesRepository : uses
+GatesUsecaseImpl ..> NATSPublisher : uses
+GatesUsecaseImpl ..> GateState : manipulates
+
+note right of GatesUsecaseImpl
+  Единая реализация трёх интерфейсов.
+  Управляющие методы (open/close/lock/unlock):
+  1. Читают текущее состояние из БД (в _publish_command)
+  2. Публикуют команду в NATS (commands.gates)
+  3. Логируют команду в command_log
+  Методы возвращают DTO (GateResponse, CommandResponse),
+  а не доменные модели — маппинг через model_validate.
+  Разделение по интерфейсам — dependency injection
+  в роутеры и изоляция в тестах.
+end note
+
+@enduml

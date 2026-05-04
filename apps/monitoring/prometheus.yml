@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "gates-service"
+    static_configs:
+      - targets: ["gates-service:8082"]
+
+  - job_name: "auth-service"
+    static_configs:
+      - targets: ["auth-service:8083"]
+
+  - job_name: "light-service"
+    static_configs:
+      - targets: ["light-service:8084"]
+
+  - job_name: "telemetry-poller"
+    static_configs:
+      - targets: ["telemetry-poller:8085"]
+
+  - job_name: "device-gateway"
+    static_configs:
+      - targets: ["device-gateway:8086"]
+
+  - job_name: "cameras-service"
+    static_configs:
+      - targets: ["cameras-service:8087"]
+
+  - job_name: "custom-devices-service"
+    static_configs:
+      - targets: ["custom-devices-service:8088"]
+
+  - job_name: "scripts-service"
+    static_configs:
+      - targets: ["scripts-service:8091"]

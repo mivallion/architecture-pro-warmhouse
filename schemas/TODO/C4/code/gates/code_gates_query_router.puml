@@ -1,0 +1,42 @@
+@startuml code_gates_query_router
+title Code Level: Gates Query Router (Python, FastAPI)
+
+class GateQueryRouter <<functions>> {
+  +list_by_house(house_id: str, user_id: str, usecase: GatesUsecaseImpl) -> list[GateResponse]
+  +get_telemetry(device_id: str, limit: int, since: datetime | None, user_id: str, usecase: GatesUsecaseImpl) -> list[TelemetryEventResponse]
+}
+
+class GateResponse {
+  +device_id: str
+  +user_id: str
+  +house_id: str
+  +name: str
+  +is_open: bool
+  +is_locked: bool
+  +last_command: str | None
+  +updated_at: datetime
+}
+
+class TelemetryEventResponse {
+  +device_id: str
+  +is_open: bool | None
+  +is_locked: bool | None
+  +recorded_at: datetime
+}
+
+GateQueryRouter ..> GateResponse : returns
+GateQueryRouter ..> TelemetryEventResponse : returns
+GateQueryRouter ..> GatesUsecaseImpl : depends on (DI)
+
+note right of GateQueryRouter
+  FastAPI APIRouter (prefix=/api/v1/gates, tags=[Gates Query]).
+  Функции-обработчики, не класс.
+  user_id из Depends(get_user_id_from_header),
+  usecase из Depends(get_usecase).
+  list_by_house: GET /?house_id=...
+ 
+  get_telemetry: GET /{device_id}/telemetry?limit=&since=
+  Чтение истории телеметрии из gates_telemetry.
+end note
+
+@enduml

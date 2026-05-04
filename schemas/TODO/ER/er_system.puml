@@ -1,0 +1,285 @@
+@startuml er_system
+title Entity Relationship Diagram: Warmhouse System (v2)
+
+' ── Identity Schema ──────────────────────────────────────────────────────
+
+package "Schema: identity" {
+    entity "users" as Users {
+        * id : UUID <<PK>>
+        --
+        * email : VARCHAR
+        * password_hash : VARCHAR
+        * name : VARCHAR
+        * created_at : TIMESTAMP
+    }
+
+    entity "houses" as Houses {
+        * id : UUID <<PK>>
+        --
+        * owner_id : UUID <<FK>>
+        * name : VARCHAR
+        address : VARCHAR
+        * created_at : TIMESTAMP
+    }
+
+    entity "house_modules" as HouseModules {
+        * id : UUID <<PK>>
+        --
+        * house_id : UUID <<FK>>
+        * module_type : VARCHAR(50)
+        * is_active : BOOLEAN
+        activated_at : TIMESTAMP
+    }
+
+    entity "refresh_tokens" as RefreshTokens {
+        * hash : VARCHAR <<PK>>
+        --
+        * user_id : UUID <<FK>>
+        * expires_at : TIMESTAMP
+        * created_at : TIMESTAMP
+    }
+
+    Users ||--o{ Houses : owns
+    Houses ||--o{ HouseModules : has
+    Users ||--o{ RefreshTokens : has
+}
+
+' ── Gates Schema ─────────────────────────────────────────────────────────
+
+package "Schema: gates" {
+    entity "gates" as Gates {
+        * device_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR(100)
+        * is_open : BOOLEAN
+        * is_locked : BOOLEAN
+        last_command : VARCHAR(50)
+        * updated_at : TIMESTAMP
+    }
+
+    entity "gates_command_log" as GatesLog {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * command : VARCHAR(50)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMP
+    }
+
+    entity "gates_telemetry" as GatesTelemetry {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36)
+        is_open : BOOLEAN
+        is_locked : BOOLEAN
+        * recorded_at : TIMESTAMP
+    }
+
+    Gates ||--o{ GatesLog : logs
+    Gates ||--o{ GatesTelemetry : records
+}
+
+' ── Temperature Schema ───────────────────────────────────────────────────
+
+package "Schema: temperature" {
+    entity "temperature_devices" as TempDevices {
+        * device_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR(100)
+        * current_temp : FLOAT
+        * target_temp : FLOAT
+        * is_heating : BOOLEAN
+        last_command : VARCHAR(50)
+        * updated_at : TIMESTAMP
+    }
+
+    entity "temperature_command_log" as TempLog {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * command : VARCHAR(50)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMP
+    }
+
+    TempDevices ||--o{ TempLog : logs
+}
+
+' ── Light Schema ─────────────────────────────────────────────────────────
+
+package "Schema: light" {
+    entity "lights" as Lights {
+        * device_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR(100)
+        * is_on : BOOLEAN
+        * brightness : INT
+        last_command : VARCHAR(50)
+        * updated_at : TIMESTAMP
+    }
+
+    entity "lights_command_log" as LightsLog {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * command : VARCHAR(50)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMP
+    }
+
+    entity "lights_telemetry" as LightsTelemetry {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36)
+        is_on : BOOLEAN
+        brightness : INT
+        * recorded_at : TIMESTAMP
+    }
+
+    Lights ||--o{ LightsLog : logs
+    Lights ||--o{ LightsTelemetry : records
+}
+
+' ── Cameras Schema ───────────────────────────────────────────────────────
+
+package "Schema: cameras" {
+    entity "cameras" as Cameras {
+        * device_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR(100)
+        * is_recording : BOOLEAN
+        stream_url : VARCHAR
+        last_command : VARCHAR(50)
+        * updated_at : TIMESTAMP
+    }
+
+    entity "cameras_command_log" as CamerasLog {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * command : VARCHAR(50)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMP
+    }
+
+    entity "cameras_telemetry" as CamerasTelemetry {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36)
+        is_recording : BOOLEAN
+        stream_url : VARCHAR
+        * recorded_at : TIMESTAMP
+    }
+
+    Cameras ||--o{ CamerasLog : logs
+    Cameras ||--o{ CamerasTelemetry : records
+}
+
+' ── Custom Devices Schema ────────────────────────────────────────────────
+
+package "Schema: custom_devices" {
+    entity "custom_devices" as CustomDevices {
+        * device_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR(100)
+        * protocol : VARCHAR
+        * state : VARCHAR
+        last_command : VARCHAR(50)
+        * updated_at : TIMESTAMP
+    }
+
+    entity "custom_devices_command_log" as CustomDevicesLog {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * command : VARCHAR(50)
+        * status : VARCHAR(20)
+        * created_at : TIMESTAMP
+    }
+
+    entity "custom_devices_telemetry" as CustomDevicesTelemetry {
+        * id : UUID <<PK>>
+        --
+        * device_id : VARCHAR(36)
+        state : VARCHAR
+        * recorded_at : TIMESTAMP
+    }
+
+    CustomDevices ||--o{ CustomDevicesLog : logs
+    CustomDevices ||--o{ CustomDevicesTelemetry : records
+}
+
+' ── Scripts Schema ───────────────────────────────────────────────────────
+
+package "Schema: scripts" {
+    entity "scripts" as Scripts {
+        * script_id : VARCHAR(36) <<PK>>
+        --
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * name : VARCHAR
+        * content : TEXT
+        * is_active : BOOLEAN
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "scripts_execution_log" as ScriptsLog {
+        * id : UUID <<PK>>
+        --
+        * script_id : VARCHAR(36) <<FK>>
+        * user_id : VARCHAR(36) <<REF>>
+        * house_id : VARCHAR(36) <<REF>>
+        * device_id : VARCHAR(36)
+        * action : VARCHAR
+        * status : VARCHAR
+        * executed_at : TIMESTAMP
+    }
+
+    Scripts ||--o{ ScriptsLog : logs
+}
+
+' ── Logical references (no FK constraint across schemas) ─────────────────
+
+note as N1
+  <<REF>> — логическая ссылка на сущность в схеме identity.
+  Не является внешним ключом (нет FK constraint).
+  Каждый микросервис владеет своей схемой изолированно.
+  Консистентность user_id / house_id обеспечивается
+  на уровне API Gateway (X-User-Id из JWT).
+end note
+
+Gates ..> Users : user_id <<REF>>
+Gates ..> Houses : house_id <<REF>>
+TempDevices ..> Users : user_id <<REF>>
+TempDevices ..> Houses : house_id <<REF>>
+Lights ..> Users : user_id <<REF>>
+Lights ..> Houses : house_id <<REF>>
+Cameras ..> Users : user_id <<REF>>
+Cameras ..> Houses : house_id <<REF>>
+CustomDevices ..> Users : user_id <<REF>>
+CustomDevices ..> Houses : house_id <<REF>>
+Scripts ..> Users : user_id <<REF>>
+Scripts ..> Houses : house_id <<REF>>
+
+@enduml

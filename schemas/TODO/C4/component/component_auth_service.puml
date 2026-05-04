@@ -1,0 +1,31 @@
+@startuml component_auth_service
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+Container(router, "API Gateway", "Nginx", "Роутинг, edge auth, проброс X-User-Id.")
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Схема identity")
+
+Container_Boundary(svc, "Auth Service") {
+    Component(authCtrl, "Auth Controller", "Python, FastAPI", "Login, Register, Refresh, Logout, Token Introspection.")
+    Component(userCtrl, "User Controller", "Python, FastAPI", "CRUD пользователей, домов.")
+    Component(authUC, "Auth Usecase", "Python", "Выпуск и валидация JWT, refresh-токены, logout.")
+    Component(userUC, "User Usecase", "Python", "Управление пользователями и домами.")
+    Component(moduleCtrl, "Module Controller", "Python, FastAPI", "Каталог модулей, активация модулей для дома.")
+    Component(moduleUC, "Module Usecase", "Python", "Управление каталогом модулей и привязкой к домам.")
+    Component(repo, "Identity Repository", "Python, SQLAlchemy", "Абстракция доступа к данным. Схема identity: users, houses, house_modules, refresh_tokens.")
+}
+
+Rel(router, authCtrl, "Login, Register, Refresh, Logout, Introspection", "JSON/HTTPS")
+Rel(router, userCtrl, "CRUD пользователей, домов", "JSON/HTTPS")
+Rel(router, moduleCtrl, "Каталог модулей, активация", "JSON/HTTPS")
+
+Rel(authCtrl, authUC, "")
+Rel(userCtrl, userUC, "")
+Rel(moduleCtrl, moduleUC, "")
+
+Rel(authUC, repo, "")
+Rel(userUC, repo, "")
+Rel(moduleUC, repo, "")
+
+Rel(repo, db, "SQL/TCP")
+
+@enduml

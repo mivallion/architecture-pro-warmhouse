@@ -1,0 +1,11 @@
+@startuml context
+!include  https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+Person(user, "User")
+System(warmhouse, "Warmhouse system")
+System_Ext(devices, "Devices")
+
+Rel(user, warmhouse, "Управляет отоплением. Получает информацию о температуре.")
+Rel(devices, warmhouse, "Управление. Мониторинг.")
+
+@enduml

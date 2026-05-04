@@ -1,0 +1,95 @@
+@startuml container_warmhouse
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(user, "User", "Владелец умного дома")
+
+System_Boundary(warmhouse, "Warmhouse System") {
+
+    Container(ui, "Web UI", "HTML, CSS, JS", "Интерфейс управления умным домом и наблюдения за ним.")
+
+    Container(router, "API Gateway", "Nginx", "Роутинг запросов. Валидация JWT (edge auth), проброс X-User-Id. Агрегация устройств по дому: fan-out к device-сервисам, мёрж ответа.")
+
+    Container(authService, "Auth Service", "Python, FastAPI", "Аутентификация (login, refresh, logout). Управление пользователями, домами и правами доступа (ABAC).")
+
+    Container(tempService, "Temperature Service", "Go, Gin", "Управление отоплением. CRUD устройств, обработка телеметрии, команды управления. Существующий монолит, развивается как сервис температуры.")
+    Container(lightService, "Light Service", "Python, FastAPI", "Управление освещением. CRUD устройств, обработка телеметрии, команды управления.")
+    Container(gatesService, "Gates Service", "Python, FastAPI", "Управление воротами. CRUD устройств, обработка телеметрии, команды управления.")
+    Container(camerasService, "Cameras Service", "Python, FastAPI", "Управление камерами. CRUD устройств, обработка телеметрии, команды управления.")
+    Container(customService, "Custom Devices Service", "Python, FastAPI", "Управление неклассифицированными устройствами. CRUD, телеметрия, команды.")
+
+    Container(scriptsService, "Scripts Service", "Python, FastAPI", "CRUD пользовательских сценариев. Worker: подписка на телеметрию из NATS, оценка условий, синхронные вызовы API device-сервисов для исполнения действий.")
+
+    Container(poller, "Telemetry Poller", "Python", "Периодический опрос внешних API датчиков. Публикация сырой телеметрии в NATS. Конфигурация маппинга sensor_id → device_id вынесена в config.")
+    Container(deviceGateway, "Device Gateway", "Python", "Подписка на команды из NATS. Отправка команд на внешние API устройств. Идемпотентность — ответственность целевого сервиса и устройства.")
+
+    ContainerQueue(nats, "NATS JetStream", "NATS", "Брокер сообщений. Топики: telemetry.* (от Poller), commands.* (от device-сервисов). Поддержка ключа дедупликации.")
+
+    ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Единый инстанс. Изолированные схемы по сервисам: identity, temperature, light, gates, cameras, custom_devices, scripts.")
+}
+
+System_Ext(devices, "Devices API", "Внешние API датчиков и устройств умного дома")
+System_Ext(monitoring, "Prometheus + Grafana", "Мониторинг: сбор метрик со всех сервисов, дашборды, алерты.")
+
+' ── User-facing ──
+Rel(user, ui, "Управляет умным домом, наблюдает за телеметрией, создаёт сценарии")
+Rel(ui, router, "API вызовы", "JSON/HTTPS")
+
+Rel(router, authService, "Login, register, user/house management", "JSON/HTTPS")
+Rel(router, tempService, "CRUD, управление отоплением", "JSON/HTTPS")
+Rel(router, lightService, "CRUD, управление светом", "JSON/HTTPS")
+Rel(router, gatesService, "CRUD, управление воротами", "JSON/HTTPS")
+Rel(router, camerasService, "CRUD, управление камерами", "JSON/HTTPS")
+Rel(router, customService, "CRUD, управление устройствами", "JSON/HTTPS")
+Rel(router, scriptsService, "CRUD сценариев", "JSON/HTTPS")
+
+' ── Data layer ──
+Rel(authService, db, "Схема identity", "SQL/TCP")
+Rel(tempService, db, "Схема temperature", "SQL/TCP")
+Rel(lightService, db, "Схема light", "SQL/TCP")
+Rel(gatesService, db, "Схема gates", "SQL/TCP")
+Rel(camerasService, db, "Схема cameras", "SQL/TCP")
+Rel(customService, db, "Схема custom_devices", "SQL/TCP")
+Rel(scriptsService, db, "Схема scripts", "SQL/TCP")
+
+' ── Telemetry: Poller → NATS → Device Services + Scripts ──
+Rel(poller, devices, "Опрашивает API датчиков", "JSON/HTTPS")
+Rel(poller, nats, "Публикует телеметрию (telemetry.*)", "NATS")
+
+Rel(nats, tempService, "Доставляет телеметрию температуры", "NATS")
+Rel(nats, lightService, "Доставляет телеметрию света", "NATS")
+Rel(nats, gatesService, "Доставляет телеметрию ворот", "NATS")
+Rel(nats, camerasService, "Доставляет телеметрию камер", "NATS")
+Rel(nats, customService, "Доставляет телеметрию устройств", "NATS")
+Rel(nats, scriptsService, "Доставляет события (триггеры сценариев)", "NATS")
+
+' ── Commands: Device Services → NATS → Device Gateway → Devices ──
+Rel(tempService, nats, "Публикует команды (commands.temperature)", "NATS")
+Rel(lightService, nats, "Публикует команды (commands.light)", "NATS")
+Rel(gatesService, nats, "Публикует команды (commands.gates)", "NATS")
+Rel(camerasService, nats, "Публикует команды (commands.cameras)", "NATS")
+Rel(customService, nats, "Публикует команды (commands.custom)", "NATS")
+
+Rel(nats, deviceGateway, "Доставляет команды", "NATS")
+Rel(deviceGateway, devices, "Отправляет команды устройствам", "JSON/HTTPS")
+
+' ── Scripts execution: sync calls to device services ──
+Rel(scriptsService, tempService, "Исполнение сценария", "JSON/HTTPS")
+Rel(scriptsService, lightService, "Исполнение сценария", "JSON/HTTPS")
+Rel(scriptsService, gatesService, "Исполнение сценария", "JSON/HTTPS")
+Rel(scriptsService, camerasService, "Исполнение сценария", "JSON/HTTPS")
+Rel(scriptsService, customService, "Исполнение сценария", "JSON/HTTPS")
+
+' ── Monitoring ──
+Rel(router, monitoring, "Метрики", "HTTP")
+Rel(authService, monitoring, "Метрики", "HTTP")
+Rel(tempService, monitoring, "Метрики", "HTTP")
+Rel(lightService, monitoring, "Метрики", "HTTP")
+Rel(gatesService, monitoring, "Метрики", "HTTP")
+Rel(camerasService, monitoring, "Метрики", "HTTP")
+Rel(customService, monitoring, "Метрики", "HTTP")
+Rel(scriptsService, monitoring, "Метрики", "HTTP")
+Rel(poller, monitoring, "Метрики", "HTTP")
+Rel(deviceGateway, monitoring, "Метрики", "HTTP")
+Rel(nats, monitoring, "Метрики", "HTTP")
+
+@enduml

@@ -1,0 +1,1 @@
+"""Light Service application package."""
